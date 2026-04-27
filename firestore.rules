@@ -1,0 +1,71 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 3. Primitives
+    function isValidId(id) { return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
+    function isSignedIn() { return request.auth != null; }
+    function isAdmin() { 
+      return isSignedIn() && (
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin') ||
+        request.auth.token.email == 'thtelecom@gmail.com'
+      ); 
+    }
+    function isOwner(userId) { return isSignedIn() && request.auth.uid == userId; }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+
+    // 4. Property Validation
+    function isValidProperty(data) {
+      return data.keys().hasAll(['sku', 'address', 'ward', 'status', 'bedrooms', 'toilets', 'ownerId', 'updatedAt', 'postStatus', 'price', 'certificate', 'images']) &&
+             data.sku is string && data.sku.size() <= 64 &&
+             data.address is string && data.address.size() <= 400 &&
+             data.ward is string && data.ward.size() <= 100 &&
+             data.status is string && data.status.size() <= 200 &&
+             (data.get('description', '') is string && data.get('description', '').size() <= 2000) &&
+             data.price is string && data.price.size() <= 100 &&
+             data.certificate is string &&
+             data.bedrooms is int && data.bedrooms >= 0 &&
+             data.toilets is int && data.toilets >= 0 &&
+             data.images is list && data.images.size() <= 8 &&
+             data.ownerId is string &&
+             data.updatedAt == request.time &&
+             data.postStatus in ['draft', 'pending', 'posted'] &&
+             data.get('ownershipType', '') in ['Chính Chủ', 'Chính Chủ Gửi Bán', 'CCDV', ''];
+    }
+
+    match /properties/{propertyId} {
+      allow read: if isSignedIn(); // All signed in users can see properties for collaboration
+      
+      allow create: if isSignedIn() && 
+                      isValidId(propertyId) && 
+                      isValidProperty(incoming()) &&
+                      incoming().ownerId == request.auth.uid &&
+                      incoming().keys().hasAll(['createdAt']) &&
+                      incoming().createdAt == request.time;
+ 
+      allow update: if (isOwner(existing().ownerId) || isAdmin()) &&
+                      isValidProperty(incoming()) &&
+                      incoming().createdAt == existing().createdAt &&
+                      (isAdmin() || incoming().ownerId == existing().ownerId) &&
+                      (
+                        isAdmin() ||
+                        // Action: Update details
+                        incoming().diff(existing()).affectedKeys().hasOnly(['sku', 'address', 'ward', 'status', 'description', 'bedrooms', 'toilets', 'price', 'certificate', 'images', 'updatedAt', 'postStatus', 'aiContent'])
+                      );
+ 
+      allow delete: if isOwner(existing().ownerId) || isAdmin();
+    }
+
+    match /users/{userId} {
+      allow read: if isSignedIn();
+      allow write: if isOwner(userId) && 
+                      (request.method == 'create' || 
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'email', 'role', 'uid']));
+    }
+  }
+}

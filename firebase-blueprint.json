@@ -1,0 +1,47 @@
+{
+  "entities": {
+    "Property": {
+      "title": "Property",
+      "description": "Bất động sản đang quản lý",
+      "type": "object",
+      "properties": {
+        "sku": { "type": "string", "description": "Mã số sản phẩm" },
+        "address": { "type": "string", "description": "Địa chỉ nhà" },
+        "ward": { "type": "string", "description": "Phường" },
+        "status": { "type": "string", "description": "Hiện trạng" },
+        "description": { "type": "string", "description": "Mô tả chi tiết" },
+        "bedrooms": { "type": "number", "description": "Số phòng ngủ" },
+        "toilets": { "type": "number", "description": "Số toilet" },
+        "ownerId": { "type": "string", "description": "UID của người tạo" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "aiContent": { "type": "string", "description": "Nội dung AI gợi ý cho Facebook" },
+        "postStatus": { "type": "string", "enum": ["draft", "pending", "posted"], "description": "Trạng thái đăng bài" },
+        "ownershipType": { "type": "string", "enum": ["Chính Chủ", "Chính Chủ Gửi Bán", "CCDV", ""], "description": "Sản phẩm thuộc" }
+      },
+      "required": ["sku", "address", "ward", "status", "ownerId", "createdAt"]
+    },
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Thông tin người dùng",
+      "type": "object",
+      "properties": {
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "role": { "type": "string", "enum": ["admin", "user"] }
+      },
+      "required": ["email", "role"]
+    }
+  },
+  "firestore": {
+    "/properties/{propertyId}": {
+      "schema": "Property",
+      "description": "Danh sách các bất động sản"
+    },
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "Thông tin người dùng hệ thống"
+    }
+  }
+}
